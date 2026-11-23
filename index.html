@@ -24,7 +24,7 @@
   --bg:#14161B; --surface:#1D2028; --fg:#E7E9EE; --muted:#9097A6; --line:#2E323C;
   --accent:#8E9BE6; --accent-fg:#14161B; --sel:#AEB8F2; --empty:#22252E; --warn:#F08A6A; color-scheme:dark}}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);min-height:100%}
+html,body{margin:0;background:var(--bg);min-height:100%;overscroll-behavior:none}
 .notice input{width:100%}
 body{color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.4;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -422,7 +422,9 @@ let maxH=0,kbAt=0;
 // Follow the visible area: pin the header to its top and the panel to just above the keyboard.
 function fitKB(){
   const vv=window.visualViewport;if(!vv)return;const st=document.documentElement.style;
-  const top=Math.max(0,vv.offsetTop),kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
+  // only follow the visible area while typing; otherwise iOS "bounce" scrolling would drag the header/panel around
+  const a=document.activeElement,typing=!!a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA");
+  const top=typing?Math.max(0,vv.offsetTop):0,kb=typing?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;
   st.setProperty("--vvtop",top+"px");st.setProperty("--kb",kb+"px");
   document.body.classList.toggle("kb",document.activeElement===$("search")&&(kb>40||top>40||innerHeight-vv.height>120));
 }
