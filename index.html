@@ -120,6 +120,15 @@ header{position:sticky;top:0;z-index:5;transform:translateY(var(--vvtop,0px));ma
 .row2{display:flex;gap:8px;justify-content:flex-end;align-items:center}
 .err{color:var(--warn);font-size:13px;margin:0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:30;background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:13px}
+/* Desktop: activity panel sits on the right as a side panel, page shifts left */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  .wrap{margin-left:max(16px,calc((100vw - 1004px)/2));margin-right:0;padding-bottom:40px}
+  .sheet{top:16px;bottom:16px!important;right:auto;left:calc(max(16px,(100vw - 1004px)/2) + 584px);width:420px;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.25);padding-bottom:0}
+  .sheet .in{max-width:none;height:100%;display:flex;flex-direction:column;padding:16px;gap:12px;box-sizing:border-box}
+  .sheet .in>*{flex:0 0 auto}
+  .sheet .picker{flex:1 1 auto;min-height:0;max-height:none}
+  .sheet .top{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
@@ -340,13 +349,14 @@ function showRecent(i,first,instant){
   lastView=()=>showRecent(i,first,true);
   const rows=$("grid").children,row=rows[Math.floor(i/2)];if(!row)return;
   const head=document.querySelector("header").getBoundingClientRect().bottom;
-  const panel=document.querySelector(".sheet").getBoundingClientRect().top;
+  const panel=sideDesk()?innerHeight:document.querySelector(".sheet").getBoundingClientRect().top;
   let y=row.getBoundingClientRect().bottom+window.scrollY-panel+8;
   const firstRow=rows[Math.floor(first/2)];
   if(firstRow){const yFirst=firstRow.getBoundingClientRect().top+window.scrollY-head-8;if(yFirst>y)y=yFirst}
   window.scrollTo({top:Math.max(0,y),behavior:instant?"auto":"smooth"});
 }
 let lastView=null;
+function sideDesk(){return !!(window.matchMedia&&matchMedia("(min-width:1000px) and (hover:hover) and (pointer:fine)").matches)}
 function bringToTop(i,instant){
   lastView=()=>bringToTop(i,true);
   const row=$("grid").children[Math.floor(i/2)];if(!row)return;
