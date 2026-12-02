@@ -50,7 +50,8 @@ header{position:sticky;top:0;z-index:5;transform:translateY(var(--vvtop,0px));ma
 .brand .right{display:flex;align-items:center;gap:8px}
 .savebtn{height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-fg);font:600 13px var(--body);cursor:pointer;white-space:nowrap}
 .savebtn:disabled{opacity:.6}
-.undobtn{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:500 13px var(--body);cursor:pointer;white-space:nowrap}
+.undobtn:disabled{opacity:.35;cursor:default}
+.undobtn{height:32px;min-width:36px;font-size:17px!important;line-height:1;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:500 13px var(--body);cursor:pointer;white-space:nowrap}
 .cell.pending{box-shadow:inset 0 0 0 2px var(--fg);}
 .cell.pending::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--fg);opacity:.8}
 .cell{position:relative}
@@ -134,7 +135,7 @@ header{position:sticky;top:0;z-index:5;transform:translateY(var(--vvtop,0px));ma
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><h1>TimeBlocks</h1><span class="right"><span class="status" id="status">Loading your sheet…</span><button class="undobtn" id="undoBtn" hidden title="Undo (Ctrl/Cmd+Z)">↶ Undo</button><button class="savebtn" id="saveBtn" hidden>Save</button></span></div>
+    <div class="brand"><h1>TimeBlocks</h1><span class="right"><span class="status" id="status">Loading your sheet…</span><button class="undobtn" id="undoBtn" hidden title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">↶</button><button class="undobtn" id="redoBtn" hidden title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo">↷</button><button class="savebtn" id="saveBtn" hidden>Save</button></span></div>
     <div class="daynav">
       <button class="arrow" id="prev" aria-label="Previous day">‹</button>
       <div class="daylabel"><strong id="dayname">—</strong><button id="today" hidden>Jump to today</button></div>
@@ -257,7 +258,7 @@ async function boot(){
 // edits only change the screen; Save sends them to the sheet
 function write(slots,value){
   const ds=iso(day),before=view(ds);
-  hist=hist.filter(h=>h.t!=="sel");
+  hist=hist.filter(h=>h.t!=="sel");redoStack=[];
   hist.push({t:"edit",ds:ds,slots:slots.slice(),before:slots.map(i=>before[i]||"")});if(hist.length>100)hist.shift();
   applyValues(ds,slots,slots.map(()=>value));
   selected.clear();anchor=null;refreshCells();persist();render();
@@ -269,22 +270,27 @@ function applyValues(ds,slots,vals){
   if(!Object.keys(p).length)delete pending[ds];
 }
 // ---- Undo: steps back through selections and changes (changes already saved come back as unsaved changes) ----
-let hist=[];
-function pushSel(){hist.push({t:"sel",sel:[...selected],anchor:anchor,day:iso(day)});if(hist.length>100)hist.shift()}
-function undo(){
-  const h=hist.pop();if(!h){updateUndo();return}
+let hist=[],redoStack=[];
+function selState(){return {t:"sel",sel:[...selected],anchor:anchor,day:iso(day)}}
+function pushSel(){hist.push(selState());redoStack=[];if(hist.length>100)hist.shift()}
+function undo(){step(hist,redoStack)}
+function redo(){step(redoStack,hist)}
+// take the last entry from one stack, apply it, and put its opposite on the other stack
+function step(from,to){
+  const h=from.pop();if(!h){updateUndo();return}
   if(h.t==="sel"){
-    if(h.day!==iso(day)){undo();return}
-    selected=new Set(h.sel);anchor=h.anchor;render();return}
-  const show=h.ds!==iso(day);
+    if(h.day!==iso(day)){step(from,to);return}
+    to.push(selState());selected=new Set(h.sel);anchor=h.anchor;render();return}
+  const show=h.ds!==iso(day),now=view(h.ds);
+  to.push({t:"edit",ds:h.ds,slots:h.slots.slice(),before:h.slots.map(i=>now[i]||"")});
   applyValues(h.ds,h.slots,h.before);selected.clear();anchor=null;
   if(show){day=parseIso(h.ds);refreshCells();render();loadDay(!!serverDays[h.ds]).catch(()=>{})}
   else{refreshCells();render()}
   persist();
   const f=x=>String(Math.floor(x/2)).padStart(2,"0")+":"+(x%2?"30":"00"),sl=h.slots.slice().sort((a,b)=>a-b);
-  toast("Undone "+f(sl[0])+"\u2013"+f(sl[sl.length-1]+1)+(show?" on "+parseIso(h.ds).toLocaleDateString([], {day:"numeric",month:"short"}):""));
+  toast((to===redoStack?"Undone ":"Redone ")+f(sl[0])+"\u2013"+f(sl[sl.length-1]+1)+(show?" on "+parseIso(h.ds).toLocaleDateString([], {day:"numeric",month:"short"}):""));
 }
-function updateUndo(){const b=$("undoBtn");if(b)b.hidden=!hist.length}
+function updateUndo(){const u=$("undoBtn"),rd=$("redoBtn");if(!u)return;const any=hist.length||redoStack.length;u.hidden=rd.hidden=!any;u.disabled=!hist.length;rd.disabled=!redoStack.length}
 async function saveAll(){
   if(saving||!pendingCount())return;saving=true;updateSaveBtn();
   const snap=JSON.parse(JSON.stringify(pending));
@@ -446,8 +452,9 @@ function untilNow(){
 $("untilBtn").onclick=untilNow;
 $("rangeBtn").onclick=()=>{rangeMode=!rangeMode;anchor=null;render()};
 $("doneBtn").onclick=()=>{pushSel();selected.clear();anchor=null;render()};
-$("undoBtn").onclick=undo;
-document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"){const a=document.activeElement;if(a&&(a.tagName==="INPUT")&&a.value)return;e.preventDefault();undo()}});
+$("undoBtn").onclick=undo;$("redoBtn").onclick=redo;
+document.addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k!=="z"&&k!=="y")return;
+  const a=document.activeElement;if(a&&a.tagName==="INPUT"&&a.value)return;e.preventDefault();(k==="y"||e.shiftKey)?redo():undo()});
 $("clearBtn").onclick=()=>write([...selected],"");
 function go(delta){if(!start)return;const d=shift(day,delta);if(!inRange(d))return;day=d;selected.clear();anchor=null;refreshCells();render();
   const cached=!!serverDays[iso(day)];loadDay(cached).catch(e=>{if(!cached)showError(e,()=>loadDay())})}
