@@ -50,8 +50,8 @@ header{position:sticky;top:0;z-index:5;transform:translateY(var(--vvtop,0px));ma
 .brand .right{display:flex;align-items:center;gap:8px}
 .savebtn{height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-fg);font:600 13px var(--body);cursor:pointer;white-space:nowrap}
 .savebtn:disabled{opacity:.6}
-.undobtn:disabled{opacity:.35;cursor:default}
-.undobtn{height:32px;min-width:36px;font-size:17px!important;line-height:1;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:500 13px var(--body);cursor:pointer;white-space:nowrap}
+.undobtn:disabled{opacity:.3;cursor:default}
+.undobtn{height:36px;width:40px;display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:500 13px var(--body);cursor:pointer;white-space:nowrap}
 .cell.pending{box-shadow:inset 0 0 0 2px var(--fg);}
 .cell.pending::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--fg);opacity:.8}
 .cell{position:relative}
@@ -137,7 +137,7 @@ header{position:sticky;top:0;z-index:5;transform:translateY(var(--vvtop,0px));ma
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><h1>TimeBlocks</h1><span class="right"><span class="status" id="status">Loading your sheet…</span><button class="undobtn" id="undoBtn" hidden title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">↶</button><button class="undobtn" id="redoBtn" hidden title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo">↷</button><button class="savebtn" id="saveBtn" hidden>Save</button></span></div>
+    <div class="brand"><h1>TimeBlocks</h1><span class="right"><span class="status" id="status">Loading your sheet…</span><button class="undobtn" id="undoBtn" hidden title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="undobtn" id="redoBtn" hidden title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button class="savebtn" id="saveBtn" hidden>Save</button></span></div>
     <div class="daynav">
       <button class="arrow" id="prev" aria-label="Previous day">‹</button>
       <div class="daylabel"><strong id="dayname">—</strong><button id="today" hidden>Jump to today</button></div>
