@@ -169,6 +169,13 @@ body.habits .wrap{padding-bottom:40px}
 .htoggle{border:0;background:none;color:var(--fg);font:600 17px var(--body);cursor:pointer;padding:0;display:flex;align-items:center;gap:6px}
 .htoggle span{font-size:12px;color:var(--accent);font-weight:500}
 .hnote{margin:0;font-size:12px;color:var(--muted)}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.checks .hchip{position:relative}
+.checks .hchip .tick{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;display:inline-flex;align-items:center;justify-content:center;opacity:.55}
+.checks .hchip.on .tick{opacity:1;background:currentColor}
+.checks .hchip.on .tick svg{stroke:var(--tickfg)}
+.checks .hchip.pending::after{content:"";position:absolute;top:3px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+body.habits #checks{display:none!important}
 </style>
 </head>
 <body>
@@ -183,6 +190,7 @@ body.habits .wrap{padding-bottom:40px}
     <div class="meter"><div class="bar" id="bar"></div><div class="nums"><span>Sleep <b id="sleep">0.0</b> h</span><span id="blocks">0 of 48 blocks</span><span>Time left <b id="left">24.0</b> h</span></div></div>
   </header>
   <div id="notice" class="notice" hidden></div>
+  <div class="checks" id="checks" hidden></div>
   <div class="grid" id="grid"></div>
   <section id="habits" hidden></section>
 </div>
@@ -218,6 +226,8 @@ const EMPTY=()=>Array(48).fill("");
 // serverDays: last known copy of each day from the sheet (cached on the device for instant start)
 // pending: edits not yet saved, {date:{slot:value}} — also kept on the device so nothing is lost
 let serverDays={},pending={};
+// daily checklist (columns BA+ of the TimeBlocks tab): names from the sheet, ticks per day, unsaved ticks
+let checkNames=null,serverChecks={},pendingC={};
 
 const CONN_KEY="tb-conn";let conn=null;
 function readConn(){const h=new URLSearchParams(location.hash.slice(1));if(h.get("api")&&h.get("key")){conn={api:h.get("api"),key:h.get("key")};save(CONN_KEY,conn)}else conn=load(CONN_KEY,null)}
@@ -255,12 +265,16 @@ function synced(){if(!document.getElementById("status"))return;setStatus("Synced
 function shift(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
 function inRange(d){return start&&diffDays(start,d)>=0&&diffDays(start,d)<=365}
 function view(ds){const base=(serverDays[ds]||EMPTY()).slice(),p=pending[ds]||{};for(const k in p)base[k]=p[k];return base}
+function cview(ds){const b=Object.assign({},serverChecks[ds]||{}),p=pendingC[ds]||{};for(const k in p)b[k]=p[k];return b}
+function setCheck(ds,name,val){const p=pendingC[ds]||(pendingC[ds]={}),srv=!!(serverChecks[ds]||{})[name];if(srv===val)delete p[name];else p[name]=val;if(!Object.keys(p).length)delete pendingC[ds]}
+function toggleCheck(name){const ds=iso(day),cur=!!cview(ds)[name];hist=hist.filter(h=>h.t!=="sel");redoStack=[];
+  hist.push({t:"check",ds:ds,name:name,before:cur});if(hist.length>100)hist.shift();setCheck(ds,name,!cur);persist();render()}
 function refreshCells(){cells=view(iso(day));const pd=shift(day,-1);prevCells=inRange(pd)?view(iso(pd)):EMPTY()}
 function persist(){
-  const keep={};[-3,-2,-1,0,1].forEach(n=>{const k=iso(shift(day,n));if(serverDays[k])keep[k]=serverDays[k]});
-  save("tb-cache",{start:start?iso(start):null,palette:palette,days:keep});save("tb-pending",pending);
+  const keep={},kc={};[-3,-2,-1,0,1].forEach(n=>{const k=iso(shift(day,n));if(serverDays[k])keep[k]=serverDays[k];if(serverChecks[k])kc[k]=serverChecks[k]});
+  save("tb-cache",{start:start?iso(start):null,palette:palette,days:keep,checkNames:checkNames,checks:kc});save("tb-pending",pending);save("tb-pendingc",pendingC);
 }
-function pendingCount(){let n=0;for(const d in pending)n+=Object.keys(pending[d]).length;return n}
+function pendingCount(){let n=0;for(const d in pending)n+=Object.keys(pending[d]).length;for(const d in pendingC)n+=Object.keys(pendingC[d]).length;return n}
 function updateSaveBtn(){updateUndo();const n=pendingCount(),b=$("saveBtn");b.hidden=!n;b.disabled=saving;b.textContent=saving?"Saving…":"Save "+n+(n===1?" change":" changes");$("status").hidden=!!n}
 const inflight={};
 function fetchDay(d){const ds=iso(d);if(!inRange(d))return Promise.resolve();if(inflight[ds])return inflight[ds];
@@ -269,6 +283,10 @@ let hasGetDays=true;
 // several days in one request when Code.gs supports it
 async function fetchDays(ds){
   const list=ds.filter(inRange).map(iso);if(!list.length)return;
+  const cp=checkNames&&checkNames.length?gs("getChecks",list).then(m=>{for(const k in m)serverChecks[k]=m[k]}).catch(()=>{}):null;
+  try{await fetchBlocks(ds,list)}finally{if(cp)await cp}
+}
+async function fetchBlocks(ds,list){
   if(hasGetDays){try{const m=await gs("getDays",list);for(const k in m)serverDays[k]=m[k];return}
     catch(e){if(!/Unknown request/.test(e.message))throw e;hasGetDays=false}}
   await Promise.all(ds.filter(inRange).map(d=>fetchDay(d).catch(()=>{})));
@@ -283,12 +301,13 @@ async function loadDay(quiet){
 }
 async function boot(){
   if(!conn){showSetup();return}
-  const c=load("tb-cache",null);pending=load("tb-pending",{})||{};
-  if(c&&c.start&&c.palette){start=parseIso(c.start);setPalette(c.palette);serverDays=c.days||{};refreshCells();render();setStatus("Updating…")}
+  const c=load("tb-cache",null);pending=load("tb-pending",{})||{};pendingC=load("tb-pendingc",{})||{};
+  if(c&&c.start&&c.palette){start=parseIso(c.start);setPalette(c.palette);serverDays=c.days||{};checkNames=c.checkNames||null;serverChecks=c.checks||{};refreshCells();render();setStatus("Updating…")}
   try{
     // newer Code.gs sends the day before too; with an older one, ask for it at the same time
     const newApi=load("tb-newapi",false),prevP=newApi?null:gs("getDay",iso(shift(day,-1))).catch(()=>null);
     const r=await gs("getInitial",iso(day));start=parseIso(r.start);setPalette(r.palette);save("tb-newapi",!!r.prev);
+    checkNames=Array.isArray(r.checkNames)?r.checkNames:null;if(r.checks)Object.assign(serverChecks,r.checks);
     if(!inRange(day)){day=new Date(start);await fetchDay(day)}else serverDays[iso(day)]=r.cells;
     const pv=r.prev||(prevP?await prevP:null);if(pv&&inRange(shift(day,-1)))serverDays[iso(shift(day,-1))]=pv;
     refreshCells();persist();render();synced();
@@ -321,6 +340,9 @@ function step(from,to){
   if(h.t==="sel"){
     if(h.day!==iso(day)){step(from,to);return}
     to.push(selState());selected=new Set(h.sel);anchor=h.anchor;render();return}
+  if(h.t==="check"){const sh=h.ds!==iso(day);to.push({t:"check",ds:h.ds,name:h.name,before:!!cview(h.ds)[h.name]});setCheck(h.ds,h.name,h.before);
+    if(sh){day=parseIso(h.ds);selected.clear();anchor=null;refreshCells();loadDay(true).catch(()=>{})}
+    persist();render();toast((to===redoStack?"Undone ":"Redone ")+h.name+(h.before?" ticked":" unticked").replace(/^ /,"")+(sh?" on "+parseIso(h.ds).toLocaleDateString([], {day:"numeric",month:"short"}):""));return}
   const show=h.ds!==iso(day),now=view(h.ds);
   to.push({t:"edit",ds:h.ds,slots:h.slots.slice(),before:h.slots.map(i=>now[i]||"")});
   applyValues(h.ds,h.slots,h.before);selected.clear();anchor=null;
@@ -333,9 +355,13 @@ function step(from,to){
 function updateUndo(){const u=$("undoBtn"),rd=$("redoBtn");if(!u)return;const any=hist.length||redoStack.length;u.hidden=rd.hidden=!any;u.disabled=!hist.length;rd.disabled=!redoStack.length}
 async function saveAll(){
   if(saving||!pendingCount())return;saving=true;updateSaveBtn();
-  const snap=JSON.parse(JSON.stringify(pending));
+  const snap=JSON.parse(JSON.stringify(pending)),snapC=JSON.parse(JSON.stringify(pendingC));
   try{
-    await Promise.all(Object.keys(snap).map(async ds=>{
+    await Promise.all(Object.keys(snapC).map(async ds=>{
+      const ch=snapC[ds];let fresh;
+      try{fresh=await gs("saveChecks",ds,ch)}catch(e){if(/Unknown request/.test(e.message))throw new Error("Ticks need the latest Code.gs. Paste it in Apps Script and redeploy.");throw e}
+      serverChecks[ds]=fresh;const p=pendingC[ds];if(p){for(const k in ch)if(p[k]===ch[k])delete p[k];if(!Object.keys(p).length)delete pendingC[ds]}
+    }).concat(Object.keys(snap).map(async ds=>{
       const ch=snap[ds],groups={};for(const k in ch)(groups[ch[k]]=groups[ch[k]]||[]).push(Number(k));
       let fresh=null;
       try{fresh=await gs("saveDay",ds,ch)}
@@ -343,7 +369,7 @@ async function saveAll(){
         for(const v in groups)fresh=await gs("saveSlots",ds,groups[v],v)}
       if(fresh)serverDays[ds]=fresh;
       const p=pending[ds];if(p){for(const k in ch)if(p[k]===ch[k])delete p[k];if(!Object.keys(p).length)delete pending[ds]}
-    }));
+    })));
     toast("Saved to your sheet");synced();
   }catch(e){showError(e,saveAll)}
   finally{saving=false;refreshCells();persist();render()}
@@ -372,7 +398,18 @@ function render(){
     }
     g.appendChild(row);
   }
-  renderSheet();updateSaveBtn();
+  renderChecks();renderSheet();updateSaveBtn();
+}
+function renderChecks(){
+  const box=$("checks");box.innerHTML="";const names=checkNames||[];box.hidden=!names.length;if(!names.length)return;
+  const ds=iso(day),cv=cview(ds),pc=pendingC[ds]||{};
+  names.forEach(n=>{const h=checkHabit(n),on=!!cv[n],b=el("button","hchip"+(on?" on":"")+((n in pc)?" pending":""));
+    b.setAttribute("aria-pressed",on);b.title=(on?"Untick ":"Tick ")+n;
+    b.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+h.icon+'</svg>';
+    b.appendChild(document.createTextNode(n));
+    const tk=el("span","tick");tk.innerHTML='<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';b.appendChild(tk);
+    if(on){b.style.background=h.color;b.style.color=textOn(h.color);b.style.setProperty("--tickfg",h.color)}
+    b.onclick=()=>toggleCheck(n);box.appendChild(b)});
 }
 function tap(i){
   if(busy)return;pushSel();
@@ -529,19 +566,32 @@ const HABITS=[
   {id:"sa",name:"SA",icon:'<path d="M12 20 4.3 12.4A4.9 4.9 0 0 1 12 6.4a4.9 4.9 0 0 1 7.7 6z"/>',color:"#e4a2dc",test:d=>d.some(v=>norm(v)==="sa")},
   {id:"sleep",name:"Sleep Before Midnight",icon:'<path vector-effect="non-scaling-stroke" transform="translate(1.2 1.2) scale(.9)" d="M15.6 3.2c.5-.3.4-1-.2-1.1A10 10 0 1 0 21.9 15c-.1-.6-.8-.7-1.1-.2A7 7 0 0 1 15.6 3.2z"/>',color:"#8e9be6",test:d=>norm(d[47])==="sleep"},
 ];
+// checklist habits: one per checkbox column; known names get their own icon and colour
+const CHECK_LOOK={
+  medicine:{icon:'<rect x="2.6" y="8.6" width="18.8" height="6.8" rx="3.4" transform="rotate(-45 12 12)"/><path d="M9.6 9.6l4.8 4.8"/>',color:"#e8766f"},
+  coffee:{icon:'<path d="M4 9.5h11.5v4.5a5 5 0 0 1-5 5h-1.5a5 5 0 0 1-5-5z"/><path d="M15.5 11h1.3a2.6 2.6 0 0 1 0 5.2h-1.6"/><path d="M8 3.5v2.5M11.5 3.5v2.5"/>',color:"#b07a52"},
+};
+const CHECK_COLORS=["#3fb6a8","#d98bd0","#7fa7e8","#e0a03c"];
+function checkHabit(n){const k=norm(n),l=CHECK_LOOK[k]||{icon:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12.5l3 3 5-6"/>',color:CHECK_COLORS[(checkNames||[]).indexOf(n)%CHECK_COLORS.length]};
+  return {id:"ck:"+k,name:n,check:n,icon:l.icon,color:l.color}}
+function allHabits(){return HABITS.concat((checkNames||[]).map(checkHabit))}
 let hab={on:false,id:load("tb-habit","book"),month:null,wide:false,loading:false,err:null};
 // true = done, false = not done, null = no data (not logged, before the sheet starts, or in the future)
 function habitDay(h,d){
   if(!start||diffDays(start,d)<0||diffDays(todayDate(),d)>0)return null;
+  if(h.check){const ds=iso(d),f=firstTick(h.check);if(!f||ds<f)return null; // nothing before the first tick counts
+    if(!serverChecks[ds]&&!pendingC[ds])return null;return !!cview(ds)[h.check]}
   const ds=iso(d);if(!serverDays[ds]&&!pending[ds])return null;
   const v=view(ds);if(!v.some(Boolean))return null;
   return !!h.test(v);
 }
+function firstTick(n){let f=null;const consider=o=>{for(const ds in o)if(o[ds]&&o[ds][n]&&(!f||ds<f))f=ds};consider(serverChecks);consider(pendingC);return f}
 async function loadHabitData(){
   if(!start)return;hab.loading=true;hab.err=null;renderHabits();
   const t=todayDate(),from=new Date(Math.max(+start,+shift(t,-371))),list=[];
   for(let d=new Date(from);diffDays(d,t)>=0;d=shift(d,1))list.push(iso(d));
-  try{const m=await gs("getDays",list);for(const k in m)serverDays[k]=m[k]}
+  try{const cp=checkNames&&checkNames.length?gs("getChecks",list).then(m=>{for(const k in m)serverChecks[k]=m[k]}).catch(()=>{}):null;
+    const m=await gs("getDays",list);for(const k in m)serverDays[k]=m[k];if(cp)await cp}
   catch(e){hab.err=/Unknown request/.test(e.message)?"Habits need the latest Code.gs.":e.message}
   hab.loading=false;renderHabits();
 }
@@ -556,10 +606,10 @@ function streak(h){let n=0,d=todayDate();if(habitDay(h,d)!==true)d=shift(d,-1); 
  for(;;d=shift(d,-1)){const v=habitDay(h,d);if(v!==true)break;n++}return n}
 function renderHabits(){
   const box=$("habits");if(!hab.on)return;box.innerHTML="";
-  const h=HABITS.find(x=>x.id===hab.id)||HABITS[0],t=todayDate(),loc=undefined;
+  const h=allHabits().find(x=>x.id===hab.id)||HABITS[0],t=todayDate(),loc=undefined;
   // habit chips
   const chips=el("div","hchips");
-  HABITS.forEach(x=>{const b=el("button","hchip"+(x.id===h.id?" on":""));b.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+x.icon+'</svg>';b.appendChild(document.createTextNode(x.name));if(x.id===h.id){b.style.background=x.color;b.style.color=textOn(x.color)}
+  allHabits().forEach(x=>{const b=el("button","hchip"+(x.id===h.id?" on":""));b.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+x.icon+'</svg>';b.appendChild(document.createTextNode(x.name));if(x.id===h.id){b.style.background=x.color;b.style.color=textOn(x.color)}
     b.onclick=()=>{hab.id=x.id;save("tb-habit",x.id);renderHabits()};chips.appendChild(b)});
   box.appendChild(chips);
   if(hab.err){const n=el("p","hnote",hab.err);n.style.color="var(--warn)";box.appendChild(n)}
@@ -632,7 +682,7 @@ function renderHabits(){
   const s2=el("div","hstat");s2.append(Object.assign(el("b"),{textContent:yd+" of "+yc})," logged days");hc.appendChild(s2);
   box.appendChild(hc);
   }
-  const note=el("p","hnote",hab.loading?"Loading history…":(h.id==="nodoom"?"Counts days with entries and no Doomscroll.":h.id==="sleep"?"Counts days whose 23:30 block is Sleep.":h.id==="exercise"?"Any activity in the Exercise category.":""));
+  const note=el("p","hnote",hab.loading?"Loading history…":(h.check?"Ticked in the daily checklist above the log. Counted from the first tick.":h.id==="nodoom"?"Counts days with entries and no Doomscroll.":h.id==="sleep"?"Counts days whose 23:30 block is Sleep.":h.id==="exercise"?"Any activity in the Exercise category.":""));
   box.appendChild(note);
 }
 $("viewBtn").onclick=()=>setView(!hab.on);
