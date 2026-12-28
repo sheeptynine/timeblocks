@@ -130,14 +130,44 @@ header{position:sticky;top:0;z-index:5;transform:translateY(var(--vvtop,0px));ma
   .sheet .picker{flex:1 1 auto;min-height:0;max-height:none}
   .sheet .picker,.sheet .cat{align-content:start}
   .sheet .chips{align-items:flex-start;align-content:flex-start}
+  body.habits .wrap{margin-left:auto;margin-right:auto}
   .sheet .top{flex-wrap:wrap}
 }
+
+/* ---- Habits view ---- */
+body.habits .daynav,body.habits .meter,body.habits #grid,body.habits .sheet,body.habits #undoBtn,body.habits #redoBtn{display:none!important}
+body.habits .wrap{padding-bottom:40px}
+.viewbtn.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#habits{display:grid;gap:14px;margin-top:14px}
+.hchips{display:flex;flex-wrap:wrap;gap:6px}
+.hchip{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:8px 12px;font:500 13px var(--body);cursor:pointer}
+.hchip.on{border-color:transparent}
+.hcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.hhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hhead h2{margin:0;font-size:17px;font-weight:600}
+.hstat{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.hstat b{color:var(--fg);font-weight:500}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .wd{font-size:11px;color:var(--muted);font-weight:600;padding:2px 0}
+.cal .d{aspect-ratio:1;max-height:44px;justify-self:center;width:100%;max-width:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:500 14px var(--body);color:var(--fg);border:0;background:none;cursor:pointer;padding:0}
+.cal .d.off{color:var(--muted);opacity:.45;cursor:default}
+.cal .d.today{box-shadow:inset 0 0 0 2px var(--fg)}
+.heat{display:grid;gap:3px;align-items:center}
+.heat .c{aspect-ratio:1;border-radius:4px;background:var(--empty);display:flex;align-items:center;justify-content:center;font:500 10px var(--mono);color:var(--muted);min-width:0}
+.heat .c.blank{background:none}
+.heat .c.off{opacity:.35}
+.heat .c.today{box-shadow:inset 0 0 0 2px var(--fg)}
+.heat .m{font-size:11px;color:var(--muted);white-space:nowrap;overflow:visible;height:14px}
+.heat .wl{font-size:10px;color:var(--muted);padding-left:4px}
+.htoggle{border:0;background:none;color:var(--fg);font:600 17px var(--body);cursor:pointer;padding:0;display:flex;align-items:center;gap:6px}
+.htoggle span{font-size:12px;color:var(--accent);font-weight:500}
+.hnote{margin:0;font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <div class="brand"><h1>TimeBlocks</h1><span class="right"><span class="status" id="status">Loading your sheet…</span><button class="undobtn" id="undoBtn" hidden title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="undobtn" id="redoBtn" hidden title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button class="savebtn" id="saveBtn" hidden>Save</button></span></div>
+    <div class="brand"><h1>TimeBlocks</h1><span class="right"><span class="status" id="status">Loading your sheet…</span><button class="undobtn viewbtn" id="viewBtn" title="Habits" aria-label="Habits"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="8" cy="14" r="1.2" fill="currentColor"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/><circle cx="16" cy="14" r="1.2" fill="currentColor"/><circle cx="8" cy="18" r="1.2" fill="currentColor"/></svg></button><button class="undobtn" id="undoBtn" hidden title="Undo (Ctrl/Cmd+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="undobtn" id="redoBtn" hidden title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button class="savebtn" id="saveBtn" hidden>Save</button></span></div>
     <div class="daynav">
       <button class="arrow" id="prev" aria-label="Previous day">‹</button>
       <div class="daylabel"><strong id="dayname">—</strong><button id="today" hidden>Jump to today</button></div>
@@ -147,6 +177,7 @@ header{position:sticky;top:0;z-index:5;transform:translateY(var(--vvtop,0px));ma
   </header>
   <div id="notice" class="notice" hidden></div>
   <div class="grid" id="grid"></div>
+  <section id="habits" hidden></section>
 </div>
 <div class="sheet"><div class="in">
   <div class="top">
@@ -480,6 +511,110 @@ addEventListener("orientationchange",()=>{maxH=0;setTimeout(fitVV,300)});
 $("search").addEventListener("focus",()=>{kbAt=Date.now();fitKB();setTimeout(fitVV,300);setTimeout(fitVV,650);reanchor();setTimeout(reanchor,700)});
 $("search").addEventListener("blur",()=>{kbAt=Date.now();document.body.classList.remove("kb");setTimeout(fitKB,350);setTimeout(reanchor,300)});
 if(window.visualViewport){visualViewport.addEventListener("resize",fitVV);visualViewport.addEventListener("scroll",fitKB)}addEventListener("resize",fitVV);fitVV();
+
+// ---------------- Habits view (read-only, from the same sheet) ----------------
+const norm=v=>String(v||"").trim().toLowerCase();
+function exerciseSet(){const c=palette.find(x=>/exercise/i.test(x.name));return new Set((c?c.items:[]).map(i=>norm(i.name)))}
+const HABITS=[
+  {id:"book",name:"Book reading",color:"#4da2f1",test:d=>d.some(v=>norm(v)==="book reading")},
+  {id:"exercise",name:"Exercise",color:"#bf9000",test:d=>{const e=exerciseSet();return d.some(v=>e.has(norm(v)))}},
+  {id:"nodoom",name:"No doomscroll",color:"#2cb45a",test:d=>!d.some(v=>norm(v)==="doomscroll")},
+  {id:"sa",name:"SA",color:"#e4a2dc",test:d=>d.some(v=>norm(v)==="sa")},
+  {id:"sleep",name:"Asleep before 00:00",color:"#8e9be6",test:d=>norm(d[47])==="sleep"},
+];
+let hab={on:false,id:load("tb-habit","book"),month:null,wide:false,loading:false,err:null};
+// true = done, false = not done, null = no data (not logged, before the sheet starts, or in the future)
+function habitDay(h,d){
+  if(!start||diffDays(start,d)<0||diffDays(todayDate(),d)>0)return null;
+  const ds=iso(d);if(!serverDays[ds]&&!pending[ds])return null;
+  const v=view(ds);if(!v.some(Boolean))return null;
+  return !!h.test(v);
+}
+async function loadHabitData(){
+  if(!start)return;hab.loading=true;hab.err=null;renderHabits();
+  const t=todayDate(),from=new Date(Math.max(+start,+shift(t,-371))),list=[];
+  for(let d=new Date(from);diffDays(d,t)>=0;d=shift(d,1))list.push(iso(d));
+  try{const m=await gs("getDays",list);for(const k in m)serverDays[k]=m[k]}
+  catch(e){hab.err=/Unknown request/.test(e.message)?"Habits need the latest Code.gs.":e.message}
+  hab.loading=false;renderHabits();
+}
+function setView(on){
+  hab.on=on;document.body.classList.toggle("habits",on);$("habits").hidden=!on;$("viewBtn").classList.toggle("on",on);
+  $("viewBtn").setAttribute("aria-label",on?"Back to log":"Habits");$("viewBtn").title=on?"Back to log":"Habits";
+  if(on){selected.clear();anchor=null;if(!hab.month){const t=todayDate();hab.month=new Date(t.getFullYear(),t.getMonth(),1)}renderHabits();loadHabitData();window.scrollTo(0,0)}
+  else{render()}
+}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function streak(h){let n=0,d=todayDate();if(habitDay(h,d)!==true)d=shift(d,-1); // today still counts as in progress
+ for(;;d=shift(d,-1)){const v=habitDay(h,d);if(v!==true)break;n++}return n}
+function renderHabits(){
+  const box=$("habits");if(!hab.on)return;box.innerHTML="";
+  const h=HABITS.find(x=>x.id===hab.id)||HABITS[0],t=todayDate(),loc=undefined;
+  // habit chips
+  const chips=el("div","hchips");
+  HABITS.forEach(x=>{const b=el("button","hchip"+(x.id===h.id?" on":""),x.name);if(x.id===h.id){b.style.background=x.color;b.style.color=textOn(x.color)}
+    b.onclick=()=>{hab.id=x.id;save("tb-habit",x.id);renderHabits()};chips.appendChild(b)});
+  box.appendChild(chips);
+  if(hab.err){const n=el("p","hnote",hab.err);n.style.color="var(--warn)";box.appendChild(n)}
+  // month calendar
+  const m=hab.month,y=m.getFullYear(),mo=m.getMonth(),days=new Date(y,mo+1,0).getDate();
+  const card=el("div","hcard"),head=el("div","hhead");
+  const prev=el("button","arrow","‹"),next=el("button","arrow","›");prev.setAttribute("aria-label","Previous month");next.setAttribute("aria-label","Next month");
+  prev.style.width=next.style.width="40px";prev.style.height=next.style.height="40px";
+  const startMonth=start?new Date(start.getFullYear(),start.getMonth(),1):m;
+  prev.disabled=+m<=+startMonth;next.disabled=y===t.getFullYear()&&mo===t.getMonth();
+  prev.onclick=()=>{hab.month=new Date(y,mo-1,1);renderHabits()};next.onclick=()=>{hab.month=new Date(y,mo+1,1);renderHabits()};
+  const title=el("h2",null,m.toLocaleDateString([], {month:"long",year:"numeric"}));
+  head.append(prev,title,next);card.appendChild(head);
+  let done=0,counted=0;
+  const cal=el("div","cal");
+  const wd=[];for(let i=0;i<7;i++){const d=new Date(2024,0,1+i);wd.push(d.toLocaleDateString([], {weekday:"short"}))}
+  wd.forEach(w=>cal.appendChild(el("div","wd",w)));
+  const lead=(new Date(y,mo,1).getDay()+6)%7;for(let i=0;i<lead;i++)cal.appendChild(el("div"));
+  for(let i=1;i<=days;i++){
+    const d=new Date(y,mo,i),v=habitDay(h,d),b=el("button","d",String(i));
+    if(v===null)b.classList.add("off");else{counted++;if(v){done++;b.style.background=h.color;b.style.color=textOn(h.color)}}
+    if(iso(d)===iso(t))b.classList.add("today");
+    b.setAttribute("aria-label",d.toLocaleDateString([], {day:"numeric",month:"long"})+(v===null?", no data":v?", done":", not done"));
+    if(v!==null||iso(d)===iso(t))b.onclick=()=>{day=d;refreshCells();setView(false);loadDay(!!serverDays[iso(d)]).catch(()=>{})};
+    cal.appendChild(b);
+  }
+  card.appendChild(cal);
+  const st=el("div","hstat");st.innerHTML="";st.append("This month ",Object.assign(el("b"),{textContent:done+" of "+counted})," days · Streak ",Object.assign(el("b"),{textContent:String(streak(h))}));
+  card.appendChild(st);box.appendChild(card);
+  // heat map: last 3 months (with day numbers) or last 12 months
+  const hc=el("div","hcard"),tg=el("button","htoggle");
+  tg.append(hab.wide?"Last 12 months":"Last 3 months",el("span",null,hab.wide?"Show 3 months":"Show 12 months"));
+  tg.onclick=()=>{hab.wide=!hab.wide;renderHabits()};hc.appendChild(tg);
+  const weeks=hab.wide?53:14,endMon=shift(t,-((t.getDay()+6)%7)),first=shift(endMon,-7*(weeks-1));
+  const g=el("div","heat");g.style.gridTemplateColumns="repeat("+weeks+",minmax(0,1fr)) auto";g.style.gap=hab.wide?"2px":"3px";
+  // month labels row
+  // a month name where a month starts; drop one that would crowd the next (needs 3 columns)
+  const labs=Array(weeks).fill("");let lastM=-1,lastW=-9;
+  for(let w=0;w<weeks;w++){const d=shift(first,7*w+6),mm=d.getMonth();if(mm!==lastM){if(w-lastW<3&&lastW>=0)labs[lastW]="";if(weeks-w>=2||w===0){labs[w]=d.toLocaleDateString([], {month:"short"});lastW=w}lastM=mm}}
+  labs.forEach(t=>g.appendChild(el("div","m",t)));
+  g.appendChild(el("div"));
+  let yd=0,yc=0;
+  for(let r=0;r<7;r++){
+    for(let w=0;w<weeks;w++){
+      const d=shift(first,7*w+r),c=el("div","c");
+      if(diffDays(t,d)>0){c.classList.add("blank");g.appendChild(c);continue}
+      const v=habitDay(h,d);
+      if(!hab.wide)c.textContent=d.getDate();
+      if(v===null)c.classList.add("off");else{yc++;if(v){yd++;c.style.background=h.color;c.style.color=textOn(h.color)}}
+      if(iso(d)===iso(t))c.classList.add("today");
+      if(hab.wide)c.style.borderRadius="2px";
+      g.appendChild(c);
+    }
+    g.appendChild(el("div","wl",hab.wide?(r%2===0?wd[r]:""):wd[r]));
+  }
+  hc.appendChild(g);
+  const s2=el("div","hstat");s2.append(Object.assign(el("b"),{textContent:yd+" of "+yc})," logged days");hc.appendChild(s2);
+  box.appendChild(hc);
+  const note=el("p","hnote",hab.loading?"Loading history…":(h.id==="nodoom"?"Counts days with entries and no Doomscroll.":h.id==="sleep"?"Counts days whose 23:30 block is Sleep.":h.id==="exercise"?"Any activity in the Exercise category.":""));
+  box.appendChild(note);
+}
+$("viewBtn").onclick=()=>setView(!hab.on);
 readConn();day=todayDate();render();boot();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 // ask the browser not to clear this app's saved data (connection, unsaved edits)
