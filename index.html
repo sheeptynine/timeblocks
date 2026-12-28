@@ -160,6 +160,12 @@ body.habits .wrap{padding-bottom:40px}
 .heat .c.today{box-shadow:inset 0 0 0 2px var(--fg)}
 .heat .m{font-size:11px;color:var(--muted);white-space:nowrap;overflow:visible;height:14px}
 .heat .wl{font-size:10px;color:var(--muted);padding-left:4px}
+.years{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:14px 12px;margin-top:4px}
+.yhd{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+.yhd b{color:var(--fg);font-weight:600}
+.ygrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.ygrid .c{aspect-ratio:1;border-radius:3px;background:var(--empty)}
+.ygrid .c.blank{background:none}.ygrid .c.off{opacity:.35}.ygrid .c.today{box-shadow:inset 0 0 0 1.5px var(--fg)}
 .htoggle{border:0;background:none;color:var(--fg);font:600 17px var(--body);cursor:pointer;padding:0;display:flex;align-items:center;gap:6px}
 .htoggle span{font-size:12px;color:var(--accent);font-weight:500}
 .hnote{margin:0;font-size:12px;color:var(--muted)}
@@ -587,6 +593,19 @@ function renderHabits(){
   const hc=el("div","hcard"),tg=el("button","htoggle");
   tg.append(hab.wide?"Last 12 months":"Last 3 months",el("span",null,hab.wide?"Show 3 months":"Show 12 months"));
   tg.onclick=()=>{hab.wide=!hab.wide;renderHabits()};hc.appendChild(tg);
+  if(hab.wide){ // 12 mini month calendars: bigger dots than one 53-week strip
+    const yr=el("div","years");let yd=0,yc=0;
+    for(let k=11;k>=0;k--){
+      const m1=new Date(t.getFullYear(),t.getMonth()-k,1),n=new Date(m1.getFullYear(),m1.getMonth()+1,0).getDate(),mb=el("div","ymon"),mg=el("div","ygrid");let md=0;
+      for(let i=0;i<(m1.getDay()+6)%7;i++)mg.appendChild(el("div","c blank"));
+      for(let dd=1;dd<=n;dd++){const d=new Date(m1.getFullYear(),m1.getMonth(),dd),c=el("div","c");
+        if(diffDays(t,d)>0)c.classList.add("blank");else{const v=habitDay(h,d);if(v===null)c.classList.add("off");else{yc++;if(v){yd++;md++;c.style.background=h.color}}if(iso(d)===iso(t))c.classList.add("today")}
+        mg.appendChild(c)}
+      const hd=el("div","yhd");hd.append(m1.toLocaleDateString([],{month:"short"})+(m1.getMonth()===0||k===11?" "+String(m1.getFullYear()).slice(2):""),Object.assign(el("b"),{textContent:md||""}));
+      mb.append(hd,mg);yr.appendChild(mb)}
+    hc.appendChild(yr);const s2=el("div","hstat");s2.append(Object.assign(el("b"),{textContent:yd+" of "+yc})," logged days");hc.appendChild(s2);
+    box.appendChild(hc);
+  }else{
   const weeks=hab.wide?53:14,endMon=shift(t,-((t.getDay()+6)%7)),first=shift(endMon,-7*(weeks-1));
   const g=el("div","heat");g.style.gridTemplateColumns="repeat("+weeks+",minmax(0,1fr)) auto";g.style.gap=hab.wide?"2px":"3px";
   // month labels row
@@ -612,6 +631,7 @@ function renderHabits(){
   hc.appendChild(g);
   const s2=el("div","hstat");s2.append(Object.assign(el("b"),{textContent:yd+" of "+yc})," logged days");hc.appendChild(s2);
   box.appendChild(hc);
+  }
   const note=el("p","hnote",hab.loading?"Loading history…":(h.id==="nodoom"?"Counts days with entries and no Doomscroll.":h.id==="sleep"?"Counts days whose 23:30 block is Sleep.":h.id==="exercise"?"Any activity in the Exercise category.":""));
   box.appendChild(note);
 }
