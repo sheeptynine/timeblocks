@@ -140,7 +140,8 @@ body.habits .wrap{padding-bottom:40px}
 .viewbtn.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 #habits{display:grid;gap:14px;margin-top:14px}
 .hchips{display:flex;flex-wrap:wrap;gap:6px}
-.hchip{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:8px 12px;font:500 13px var(--body);cursor:pointer}
+.hchip{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:7px 13px 7px 10px;font:500 13px var(--body);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.hchip svg{flex:0 0 auto}
 .hchip.on{border-color:transparent}
 .hcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
 .hhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -516,11 +517,11 @@ if(window.visualViewport){visualViewport.addEventListener("resize",fitVV);visual
 const norm=v=>String(v||"").trim().toLowerCase();
 function exerciseSet(){const c=palette.find(x=>/exercise/i.test(x.name));return new Set((c?c.items:[]).map(i=>norm(i.name)))}
 const HABITS=[
-  {id:"book",name:"Book reading",color:"#4da2f1",test:d=>d.some(v=>norm(v)==="book reading")},
-  {id:"exercise",name:"Exercise",color:"#bf9000",test:d=>{const e=exerciseSet();return d.some(v=>e.has(norm(v)))}},
-  {id:"nodoom",name:"No doomscroll",color:"#2cb45a",test:d=>!d.some(v=>norm(v)==="doomscroll")},
-  {id:"sa",name:"SA",color:"#e4a2dc",test:d=>d.some(v=>norm(v)==="sa")},
-  {id:"sleep",name:"Asleep before 00:00",color:"#8e9be6",test:d=>norm(d[47])==="sleep"},
+  {id:"book",name:"Book Reading",icon:'<path d="M12 7c-2-1.6-4.6-2-8-2v13c3.4 0 6 .4 8 2 2-1.6 4.6-2 8-2V5c-3.4 0-6 .4-8 2z"/><path d="M12 7v13"/>',color:"#4da2f1",test:d=>d.some(v=>norm(v)==="book reading")},
+  {id:"exercise",name:"Exercise",icon:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',color:"#bf9000",test:d=>{const e=exerciseSet();return d.some(v=>e.has(norm(v)))}},
+  {id:"nodoom",name:"No-Doomscroll",icon:'<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2M3 3l18 18"/>',color:"#2cb45a",test:d=>!d.some(v=>norm(v)==="doomscroll")},
+  {id:"sa",name:"SA",icon:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',color:"#e4a2dc",test:d=>d.some(v=>norm(v)==="sa")},
+  {id:"sleep",name:"Sleep Before Midnight",icon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',color:"#8e9be6",test:d=>norm(d[47])==="sleep"},
 ];
 let hab={on:false,id:load("tb-habit","book"),month:null,wide:false,loading:false,err:null};
 // true = done, false = not done, null = no data (not logged, before the sheet starts, or in the future)
@@ -552,7 +553,7 @@ function renderHabits(){
   const h=HABITS.find(x=>x.id===hab.id)||HABITS[0],t=todayDate(),loc=undefined;
   // habit chips
   const chips=el("div","hchips");
-  HABITS.forEach(x=>{const b=el("button","hchip"+(x.id===h.id?" on":""),x.name);if(x.id===h.id){b.style.background=x.color;b.style.color=textOn(x.color)}
+  HABITS.forEach(x=>{const b=el("button","hchip"+(x.id===h.id?" on":""));b.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+x.icon+'</svg>';b.appendChild(document.createTextNode(x.name));if(x.id===h.id){b.style.background=x.color;b.style.color=textOn(x.color)}
     b.onclick=()=>{hab.id=x.id;save("tb-habit",x.id);renderHabits()};chips.appendChild(b)});
   box.appendChild(chips);
   if(hab.err){const n=el("p","hnote",hab.err);n.style.color="var(--warn)";box.appendChild(n)}
